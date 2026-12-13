@@ -1,16 +1,17 @@
 #!/bin/sh
-# Wait for the correct time to sync, then loop daily
-# SYNC_HOUR and SYNC_MINUTE come from docker-compose environment
+# Check upstream every ~SYNC_INTERVAL seconds (from docker-compose), with jitter so
+# requests never land on a fixed minute. The sync script itself enforces the
+# >= 1h gap between real rsyncs; most runs are one small HTTPS request.
 
-SYNC_HOUR=${SYNC_HOUR:-3}
-SYNC_MINUTE=${SYNC_MINUTE:-17}
+SYNC_INTERVAL=${SYNC_INTERVAL:-300}
+JITTER=$((SYNC_INTERVAL / 5))
 
-echo "[sync] Starting Arch mirror sync scheduler"
-echo "[sync] Will sync daily at ${SYNC_HOUR}:${SYNC_MINUTE}"
+rand() { awk -v m="$1" 'BEGIN{srand(); print int(rand()*m)}'; }
+
+echo "[sync] Starting Arch mirror sync scheduler: check every ${SYNC_INTERVAL}s (+/-${JITTER}s), rsync at most hourly"
+sleep "$(rand "$SYNC_INTERVAL")"   # random start offset
 
 while true; do
-    echo "[sync] Running scheduled sync..."
-    /usr/local/bin/archmirror-sync.sh && echo "[sync] Sync complete" || echo "[sync] Sync failed"
-    echo "[sync] Next sync in 21600s"
-    sleep 21600
+    /usr/local/bin/archmirror-sync.sh || echo "[sync] Sync failed"
+    sleep $((SYNC_INTERVAL - JITTER + $(rand $((2 * JITTER + 1)))))
 done

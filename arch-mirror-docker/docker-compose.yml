@@ -40,36 +40,40 @@ services:
     restart: unless-stopped
     volumes:
       - mirror-data:/srv/archmirror
+      - mirror-metrics:/metrics
     environment:
-      - SYNC_HOUR=3
-      - SYNC_MINUTE=17
+      - SYNC_INTERVAL=300
 
   prometheus:
     image: prom/prometheus:latest
     container_name: prometheus
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:9090:9090"
+    network_mode: host            # so it can reach node-exporter on the host netns; ufw drops container->host
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.retention.time=90d'
+      - '--web.listen-address=127.0.0.1:9090'
 
   node-exporter:
     image: prom/node-exporter:latest
     container_name: node-exporter
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:9100:9100"
+    network_mode: host            # inside a bridge it only ever saw its own container's eth0
+    pid: host
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
-      - /:/rootfs:ro
+      - /:/rootfs:ro,rslave
+      - mirror-metrics:/textfile:ro
     command:
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/rootfs'
+      - '--web.listen-address=127.0.0.1:9100'
+      - '--collector.textfile.directory=/textfile'
       - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
 
   nginx-exporter:
@@ -85,11 +89,14 @@ services:
     image: grafana/grafana:latest
     container_name: grafana
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:3000:3000"
+    network_mode: host            # reaches prometheus on 127.0.0.1:9090
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
     environment:
+      - GF_SERVER_HTTP_ADDR=127.0.0.1
       - GF_SECURITY_ADMIN_PASSWORD=changeme
       - GF_USERS_ALLOW_SIGN_UP=false
 
@@ -114,3 +121,4 @@ volumes:
       device: /var/log/nginx
   prometheus-data:
   grafana-data:
+  mirror-metrics:

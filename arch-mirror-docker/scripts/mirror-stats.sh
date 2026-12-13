@@ -27,7 +27,7 @@ mkdir -p "$STATE_DIR"
 [[ -f "$PERSISTENT_FILE" ]] || echo '{"total_unique_ip_count":0,"seen_ip_hashes":[]}' > "$PERSISTENT_FILE"
 [[ -f "$BASELINE_FILE" ]] || echo '{"total_bytes_served_offset":0}' > "$BASELINE_FILE"
 
-LASTSYNC_FILE="$MIRROR_DIR/lastupdate"
+LASTSYNC_FILE="$MIRROR_DIR/lastsync"   # refreshed every check by mirror-sync; lastupdate is upstream's repo-change time
 if [[ -f "$LASTSYNC_FILE" ]]; then
   last_sync_ts=$(tr -d '[:space:]' < "$LASTSYNC_FILE")
 else

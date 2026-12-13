@@ -1,7 +1,7 @@
 FROM alpine:latest
 
-# rsync is all we need
-RUN apk add --no-cache rsync tzdata
+# rsync for the sync, curl for the cheap lastupdate check
+RUN apk add --no-cache rsync tzdata curl
 
 # Copy sync script
 COPY archmirror-sync.sh /usr/local/bin/archmirror-sync.sh

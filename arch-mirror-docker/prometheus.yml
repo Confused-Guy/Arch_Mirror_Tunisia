@@ -1,13 +1,22 @@
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+# prometheus runs with network_mode: host, so everything is scraped over loopback.
+# instance labels are pinned to the old docker names so existing history lines up.
 scrape_configs:
   - job_name: 'prometheus'
     static_configs:
-      - targets: ['localhost:9090']
+      - targets: ['127.0.0.1:9090']
+        labels: {instance: 'localhost:9090'}
   - job_name: 'node'
     static_configs:
-      - targets: ['node-exporter:9100']
+      - targets: ['127.0.0.1:9100']
+    relabel_configs:
+      - target_label: instance
+        replacement: 'archvps'
   - job_name: 'nginx'
     static_configs:
-      - targets: ['nginx-exporter:9113']
+      - targets: ['127.0.0.1:9113']
+    relabel_configs:
+      - target_label: instance
+        replacement: 'nginx-exporter:9113'

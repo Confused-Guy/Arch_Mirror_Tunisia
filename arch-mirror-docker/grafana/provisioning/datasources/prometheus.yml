@@ -1,0 +1,10 @@
+# Same name/uid as the datasource that was created by hand, so Grafana updates it in place.
+apiVersion: 1
+datasources:
+  - name: prometheus
+    uid: dfpebaty8rawwe
+    type: prometheus
+    access: proxy
+    url: http://127.0.0.1:9090
+    isDefault: true
+    editable: false
