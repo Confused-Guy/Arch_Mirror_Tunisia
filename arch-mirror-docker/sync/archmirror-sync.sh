@@ -10,12 +10,18 @@
 #   * rsync is bandwidth-capped so a big update can't saturate the HDD and stall nginx
 set -eu
 
-# "rsync source|https base", in order of preference.
-# selfnet.de is the fresher Tier 1 (~20-25 min delay); puzzle.ch (~1 h) is the fallback.
+# "rsync source|https base", in order of preference. All are Tier 1 with the same top-level
+# layout as ours (checked 2026-12-14; mirrors carrying debug/archive/other repos are excluded,
+# see the kernel.org incident). Tested from the VPS:
+#   london.mirror.pkgbuild.com  - Arch DevOps geo mirror, ~2 min behind tier 0, fastest here
+#   ftp.halifax.rwth-aachen.de  - ~2 min behind tier 0, independent operator (diversity)
+#   mirror.selfnet.de           - ~20-25 min behind tier 0, last resort
+# puzzle.ch was removed: it is Tier 2, and Tier 2 mirrors must sync from Tier 1.
 # Removed rsync://mirrors.kernel.org/archlinux/ because it has too many extra testing packages.
 SOURCES="
+rsync://london.mirror.pkgbuild.com/packages/|https://london.mirror.pkgbuild.com
+rsync://ftp.halifax.rwth-aachen.de/archlinux/|https://ftp.halifax.rwth-aachen.de/archlinux
 rsync://mirror.selfnet.de/archlinux/|https://mirror.selfnet.de/archlinux
-rsync://mirror.puzzle.ch/archlinux/|https://mirror.puzzle.ch/archlinux
 "
 DEST="/srv/archmirror"
 RUN_LOG="/tmp/rsync-last-run.log"
@@ -89,6 +95,11 @@ for ENTRY in $SOURCES; do
         continue
     fi
     LOCAL_UPDATE="$(cat "$DEST/lastupdate" 2>/dev/null || true)"
+    # Never sync from a source that is behind us: --delete would roll the mirror back.
+    if is_epoch "$LOCAL_UPDATE" && [ "$REMOTE_UPDATE" -lt "$LOCAL_UPDATE" ]; then
+        echo "[sync] $HTTP is behind us ($REMOTE_UPDATE < $LOCAL_UPDATE), trying next..."
+        continue
+    fi
 
     if [ "$REMOTE_UPDATE" = "$LOCAL_UPDATE" ] || [ $((now - last_full)) -lt "$MIN_GAP" ]; then
         # In sync (or inside the hourly window): only refresh lastsync, over HTTPS.
